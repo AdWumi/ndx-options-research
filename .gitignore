@@ -1,0 +1,22 @@
+# Raw, intermediate, and processed WRDS / OptionMetrics data (licensed — do not commit)
+data/raw/*
+data/processed/*
+data/intermediate/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/intermediate/.gitkeep
+
+# Generated outputs (tables, figures, and reports derived from WRDS data — do not commit)
+results/tables/*
+results/figures/*
+results/report/*
+results/*.pdf
+!results/tables/.gitkeep
+!results/figures/.gitkeep
+!results/report/.gitkeep
+
+# Python / Jupyter / macOS artifacts
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
