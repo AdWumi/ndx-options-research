@@ -1,4 +1,4 @@
-"""Build a comprehensive publication-grade PDF compiling Phases 1-13 and ALL 39 figures."""
+"""Build a comprehensive publication-grade PDF compiling Phases 1-18 and ALL 51 figures."""
 
 from __future__ import annotations
 
@@ -134,6 +134,21 @@ def build_html() -> str:
     p13_res = pd.read_csv(RESULTS_TABLES / "phase13_results.csv")
     p13_dh = pd.read_csv(RESULTS_TABLES / "phase13_hedge_sensitivity.csv")
     p13_h4b = pd.read_csv(RESULTS_TABLES / "phase13_h4_basis_audit.csv")
+    # Phases 14-18
+    p14_exit = pd.read_csv(RESULTS_TABLES / "phase14_exit_summary.csv")
+    p14_entry = pd.read_csv(RESULTS_TABLES / "phase14_entry_summary.csv")
+    p14_core = pd.read_csv(RESULTS_TABLES / "phase14_core_pm_metrics.csv")
+    p15_a = pd.read_csv(RESULTS_TABLES / "phase15_underlying_signals.csv")
+    p15_v = pd.read_csv(RESULTS_TABLES / "phase15_vehicle_comparison.csv")
+    p16_aud = pd.read_csv(RESULTS_TABLES / "phase16_winners_audit.csv")
+    p16_am = pd.read_csv(RESULTS_TABLES / "phase16_winners_am_check.csv")
+    p16_sma30 = pd.read_csv(RESULTS_TABLES / "phase16_best_sma30_by_structure.csv")
+    p17_bm = pd.read_csv(RESULTS_TABLES / "phase17_benchmarks.csv")
+    p17_comp = pd.read_csv(RESULTS_TABLES / "phase17_20k_compound_50pct.csv")
+    p17_l1 = pd.read_csv(RESULTS_TABLES / "phase17_20k_fixed1lot_50pct.csv")
+    p18_sw = pd.read_csv(RESULTS_TABLES / "phase18_fractional_sweep.csv")
+    p18_k = pd.read_csv(RESULTS_TABLES / "phase18_kelly_and_min_acct.csv")
+    p18_am = pd.read_csv(RESULTS_TABLES / "phase18_p17_am_check.csv")
 
     # Compute exact PM 0DTE share by year from p7_dte? No, compute from phase10/phase7 trades? Wait, check phase7_monthly_activity.csv
     p7_mo = pd.read_csv(RESULTS_TABLES / "phase7_monthly_activity.csv")
@@ -653,6 +668,166 @@ def build_html() -> str:
         for _, r in p13_h4b.iterrows()
     ]
 
+    # Phase 14-18 table rows
+    p14_ex_rows = [
+        [
+            f"<code>{r['exit_rule']}</code>",
+            f"{r['avg_trades']:.1f}",
+            f"{r['avg_hold_td']:.1f}",
+            f"{r['avg_win_pct']:.1f}%",
+            _color_money(r["avg_sum_net"]),
+            _color_num(r["avg_roi_net_pct"], ".1f", "%"),
+            f"{r['avg_t_net']:+.2f}",
+            f"{r['avg_sr_norm10k']:.2f}",
+            "—" if pd.isna(r["avg_sl_roi"]) else f"{r['avg_sl_roi']:.1f}%",
+            _color_money(r["avg_is_net"]),
+            _color_money(r["avg_oos_net"]),
+        ]
+        for _, r in p14_exit.sort_values("avg_sum_net", ascending=False).iterrows()
+    ]
+    p14_en_rows = [
+        [
+            f"<code>{r['entry_rule']}</code>",
+            f"{r['avg_trades']:.1f}",
+            f"{r['avg_time_in_mkt']:.1f}%",
+            f"{r['avg_win_pct']:.1f}%",
+            _color_money(r["avg_sum_net"]),
+            _color_num(r["avg_roi_net_pct"], ".1f", "%"),
+            f"{r['avg_sr_norm10k']:.2f}",
+            f"{r['avg_capm_r2']:.2f}",
+            f"{r['avg_dh_t']:+.2f}",
+        ]
+        for _, r in p14_entry.sort_values("avg_sum_net", ascending=False).iterrows()
+    ]
+    p15_a_rows = [
+        [
+            f"<code>{r['portfolio']}</code>",
+            f"{r['time_in_mkt_pct']:.1f}%",
+            f"{int(r['n_switches'])}",
+            f"{r['cagr_pct']:.2f}%",
+            f"{r['ann_vol_pct']:.2f}%",
+            f"{r['excess_sharpe']:.3f}",
+            f"{r['max_dd_pct']:.2f}%",
+            f"{r['calmar']:.3f}",
+            f"{r['capm_alpha_ann_pct']:+.2f}% ({r['capm_alpha_t']:+.2f})",
+            f"{r['sr_diff_p_vs_bh']:.3f}",
+        ]
+        for _, r in p15_a[~p15_a["portfolio"].isin(["C2_spot_0bp", "C2_spot_2bp"])].iterrows()
+    ]
+    p15_v_rows = [
+        [
+            f"<code>{r['vehicle']}</code>",
+            f"{int(r['n_trades'])}",
+            _fmt_money(r["avg_debit_usd"]),
+            f"{r['avg_drag_bps_notional']:.1f}",
+            _color_money(r["sum_50"]),
+            _color_money(r["sum_fut_matched"]),
+            _color_money(r["excess_vs_fut_50_sum"]),
+            f"{r['t_excess_50']:+.2f}",
+            f"{r['dsr_50']:.3f}",
+        ]
+        for _, r in p15_v.sort_values("excess_vs_fut_50_sum", ascending=False).iterrows()
+    ]
+    p16_am_map = p16_am.set_index("structure")["sum_pnl"].to_dict()
+    p16_w_rows = [
+        [
+            f"<code>{r['structure']}</code>",
+            str(r["dte_bucket"]),
+            f"<code>{r['entry_rule']}</code>",
+            f"<code>{r['exit_rule']}</code>",
+            f"{int(r['n_trades'])}",
+            _color_money(r["mid_sum"]),
+            _color_money(r["net50_sum"]),
+            _color_money(r["full100_sum"]),
+            f"{r['t_50']:+.2f} ({r['dh_t_50']:+.2f})",
+            _fmt_money(r["avg_cap"]),
+            _color_money(p16_am_map.get(r["structure"], float("nan"))),
+        ]
+        for _, r in p16_aud.iterrows()
+    ]
+    p16_s30_rows = [
+        [
+            f"<code>{r['structure']}</code>",
+            str(r["dte_bucket"]),
+            f"<code>{r['entry_rule']}</code>",
+            f"<code>{r['exit_rule']}</code>",
+            f"{int(r['n_trades'])}",
+            _color_money(r["sum_net"]),
+            _color_money(r["is_20_22_net"]),
+            _color_money(r["oos_23_24_net"]),
+            f"{r['t_net']:+.2f}",
+            f"{r['sr_ann']:.2f}",
+        ]
+        for _, r in p16_sma30.iterrows()
+    ]
+    p17_bm_rows = [
+        [
+            f"<code>{r['strategy']}</code>",
+            _fmt_money(r["end_eq"]),
+            f"{r['cagr_pct']:.2f}%",
+            f"{r['max_dd_pct']:.2f}%",
+            f"{r['calmar']:.3f}",
+            f"{r['excess_sharpe']:.3f}",
+        ]
+        for _, r in p17_bm.iterrows()
+    ]
+    p17_c_rows = [
+        [
+            f"<code>{r['strategy']}</code>",
+            f"{int(r['n_trades'])} ({int(r['skipped_budget'])})",
+            _fmt_money(r["avg_risk_1lot"]),
+            f"{r['avg_qty']:.2f}",
+            _fmt_money(r["end_eq"]),
+            f"{r['cagr_pct']:+.1f}%",
+            _fmt_money(r["min_eq"]),
+            f"{r['max_dd_pct']:.1f}%",
+            f"{r['excess_sharpe']:+.2f}",
+        ]
+        for _, r in p17_comp.sort_values("end_eq", ascending=False).head(10).iterrows()
+    ]
+    p17_l1_rows = [
+        [
+            f"<code>{r['strategy']}</code>",
+            f"{int(r['n_trades'])} ({int(r['skipped_budget'])})",
+            _fmt_money(r["avg_risk_1lot"]),
+            _fmt_money(r["end_eq"]),
+            f"{r['cagr_pct']:+.1f}%",
+            _fmt_money(r["min_eq"]),
+            f"{r['max_dd_pct']:.1f}%",
+            f"{r['excess_sharpe']:+.2f}",
+        ]
+        for _, r in p17_l1.sort_values("end_eq", ascending=False).head(8).iterrows()
+    ]
+    piv_eq = p18_sw.pivot(index="strategy", columns="frac_pct", values="end_eq")
+    p18_kmap = p18_k.set_index("strategy")
+    p18_rows = [
+        [
+            f"<code>{st}</code>",
+            _fmt_money(piv_eq.loc[st, 2.0]),
+            _fmt_money(piv_eq.loc[st, 5.0]),
+            f"<b>{_fmt_money(piv_eq.loc[st, 10.0])}</b>",
+            _fmt_money(piv_eq.loc[st, 20.0]),
+            _fmt_money(piv_eq.loc[st, 30.0]),
+            _fmt_money(piv_eq.loc[st, 50.0]),
+            f"{p18_kmap.loc[st, 'full_kelly_pct']:.0f}% / {p18_kmap.loc[st, 'half_kelly_pct']:.0f}%",
+            _fmt_money(p18_kmap.loc[st, "min_acct_for_10pct_ndx"]),
+        ]
+        for st in piv_eq.index
+    ]
+    p18_am_rows = [
+        [
+            f"<code>{r['strategy']}</code>",
+            f"{int(r['n_trades'])}",
+            _color_money(r["sum_pnl"]),
+            _color_money(r["is_pnl"]),
+            _color_money(r["oos_pnl"]),
+            f"{r['win_pct']:.1f}%",
+            f"{r['t_pnl']:+.2f} ({r['dh_t']:+.2f})",
+            f"{r['capm_r2']:.2f}",
+        ]
+        for _, r in p18_am.iterrows()
+    ]
+
     # Build HTML Document
     mf_pm = p9["model_free_30d_summary"]["PM_NDXP"]
     mf_am = p9["model_free_30d_summary"]["AM_NDX"]
@@ -720,9 +895,9 @@ def build_html() -> str:
     .cover-banner {
       background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 65%, #1d4ed8 100%);
       color: #ffffff;
-      padding: 36px 34px 30px 34px;
+      padding: 22px 28px 18px 28px;
       border-radius: 10px;
-      margin-bottom: 18px;
+      margin-bottom: 11px;
     }
     .cover-kicker {
       font-size: 8pt;
@@ -798,8 +973,8 @@ def build_html() -> str:
       background: #f8fafc;
       border: 0.8pt solid #e2e8f0;
       border-radius: 6px;
-      padding: 13px 16px;
-      margin: 14px 0;
+      padding: 9px 14px;
+      margin: 9px 0;
     }
     .toc-box h3 {
       margin: 0 0 8px 0;
@@ -821,8 +996,9 @@ def build_html() -> str:
       padding-left: 16px;
     }
     .exec-list li {
-      margin-bottom: 5px;
-      font-size: 8.4pt;
+      margin-bottom: 3.5px;
+      font-size: 7.9pt;
+      line-height: 1.32;
     }
     .page-break { page-break-before: always; }
     h1.part-header {
@@ -1003,7 +1179,7 @@ def build_html() -> str:
     <div><strong>Underlying:</strong> Nasdaq-100 (<code>secid=102480</code>)</div>
     <div><strong>Sample:</strong> 2020-01-02 to 2024-12-31 (1,258 trading days)</div>
     <div><strong>Data Source:</strong> WRDS OptionMetrics (7 raw CSVs)</div>
-    <div><strong>Prepared:</strong> December 27, 2026 (Phases 1–13)</div>
+    <div><strong>Prepared:</strong> December 31, 2026 (Phases 1–18)</div>
   </div>
 </div>
 
@@ -1014,19 +1190,19 @@ def build_html() -> str:
     <div class="kpi-sub">17.03M clean (82.3%) · 0 deleted</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-val">39 / 39</div>
+    <div class="kpi-val">51 / 51</div>
     <div class="kpi-lbl">Research Figures</div>
     <div class="kpi-sub">All project charts embedded verbatim</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-val">82 + 6</div>
-    <div class="kpi-lbl">Audited Configs</div>
-    <div class="kpi-sub">82 unique (Ph 10–11b) + M=6 (Ph 13)</div>
+    <div class="kpi-val">13,400+</div>
+    <div class="kpi-lbl">Backtest Configs</div>
+    <div class="kpi-sub">Ph 10–13 + 72 (Ph 14) + 13,328 (Ph 16)</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-val">0 / 88</div>
-    <div class="kpi-lbl">DSR &gt; 0.95 Alpha</div>
-    <div class="kpi-sub">No robust risk-adj edge vs NDX (SR 0.70)</div>
+    <div class="kpi-val">5%–10%</div>
+    <div class="kpi-lbl">Half-Kelly Zone</div>
+    <div class="kpi-sub">50% sizing wipes out debit spreads</div>
   </div>
 </div>
 
@@ -1042,14 +1218,14 @@ def build_html() -> str:
 <div class="toc-box">
   <h3>Contents</h3>
   <div class="toc-grid">
-    <div class="toc-item"><b>Part I — Infrastructure, Cleaning &amp; Features</b> (Phases 1–6)</div>
-    <div class="toc-item"><b>Phase 10–10b — Framework &amp; 0DTE Width Sweep</b> ($10–$300)</div>
-    <div class="toc-item"><b>Phase 7 — Exploratory Data Analysis</b> (20.68M rows)</div>
-    <div class="toc-item"><b>Phase 11 &amp; 11b — Refinements, $400–$500 ICs &amp; Calendars</b></div>
-    <div class="toc-item"><b>Phase 8 — Implied Volatility Surface</b> (SVI, PCA, Skew)</div>
-    <div class="toc-item"><b>Phase 12 — Statistical, Risk-Adj &amp; SOQ Audit</b> (82 configs)</div>
-    <div class="toc-item"><b>Phase 9 — Volatility Risk Premium</b> (ATM &amp; Model-Free)</div>
-    <div class="toc-item"><b>Phase 13 — 16:15 Clock Audit &amp; M=6 Delta-Hedged Tests</b></div>
+    <div class="toc-item"><b>Part I — Pipeline, Cleaning &amp; Features</b> (Phases 1–6)</div>
+    <div class="toc-item"><b>Phase 12–13 — Stat Audit, 16:15 Clock &amp; M=6 DH</b></div>
+    <div class="toc-item"><b>Phase 7–9 — EDA, IV Surface &amp; VRP</b> (20.68M rows)</div>
+    <div class="toc-item"><b>Phase 14–15 — Call Debit Exits &amp; C2 Vehicle Test</b></div>
+    <div class="toc-item"><b>Phase 10–10b — Framework &amp; 0DTE Widths</b> ($10–$300)</div>
+    <div class="toc-item"><b>Phase 16 — 13,328-Config Mega Sweep</b> (7 Structs, SMA30)</div>
+    <div class="toc-item"><b>Phase 11–11b — Refinements, $500 ICs &amp; Calendars</b></div>
+    <div class="toc-item"><b>Phase 17–18 — $20k Cap, Kelly Hump &amp; Fractional Sizing</b></div>
   </div>
 </div>
 
@@ -1062,7 +1238,9 @@ def build_html() -> str:
   <li><b>Core monthly strategies &amp; bid-ask drag (Phase 10):</b> Built reusable Reg-T backtesting engine (<code>src/backtest/</code>, 9/9 unit tests + 10/10 accounting checks ≤ 1.2e−10). In 2020–2024, fixed 1-lot monthly <code>long_straddle</code> gained <b>+$314k (AM) / +$153k (PM)</b> net while <code>iron_condor</code> lost <b>−$368k (AM) / −$221k (PM)</b>. PM suffered higher round-trip drag per trade on all 5 strategies — flipping <code>bull_put_credit_PM_NDXP</code> from <b>+$39.7k mid to −$24.1k net</b> and <code>call_calendar_PM_NDXP</code> from <b>−$6.0k mid to −$183.4k net</b>.</li>
   <li><b>0DTE spread widths, $400–$500 &amp; 14 call calendars (Phases 10b, 11 &amp; 11b):</b> Widening <code>PM_NDXP</code> <code>ic_20d</code> from $10 to $500 slashes drag/width from <b>23.12% → 0.72%</b>, yet mid losses persist (−$393k at $500, −$730k net). All 14 call calendars lost net; backwardation beat contango on 8/8 configs and +2% OTM beat ATM by +$51k–$88k mid.</li>
   <li><b>Pre-strategy audit verdict (Phase 12 — 82 unique configs, 46,232 trades):</b> <b>0 / 82</b> achieve <code>DSR &gt; 0.95</code>. Every long-call strategy loses significance after removing NDX exposure (<code>bcd_50d_w300</code>: CAPM <code>t_mid=+1.46</code>, delta-hedged <code>t_50=−0.22</code>, funded Sharpe <code>0.607</code> vs NDX <code>0.699</code>). The lone Holm/HLZ survivors (<code>AM_NDX ±1%</code> overnight condors, n=57) saw zero gaps &gt;1.41% vs 10.26% base rate (<b>p=0.0021 tail luck</b>) and flip negative on 2 max-loss nights (−$22.8k) or a 0.50% adversarial SOQ basis shock (−$17.4k).</li>
-  <li><b>16:15 ET clock mismatch &amp; preregistered M=6 tests (Phase 13):</b> Inverting true put-call parity from 1–4 DTE quotes proves OptionMetrics option quotes price <b>16:15 ET futures</b> while <code>spot_close</code> and <code>ForwardPrice</code> are 16:00 ET (<b>42.6% of days &gt;5 bps</b>, max −216.7 bps on 2020-03-13; <code>r=+0.198, p=4.0e−12, β=1.825</code> vs next overnight return). Across M=6 preregistered delta-hedged / regime-gated hypotheses, <b>0 / 6 survive BH FDR or DSR</b> — though daily delta hedging swings short 30DTE straddles from −$270k/−$350k unhedged to +$10.6k (PM) / +$31.5k (AM) gross before spreads and 1 bp futures turnover turn them negative.</li>
+  <li><b>16:15 ET clock mismatch &amp; preregistered M=6 tests (Phase 13):</b> Inverting PCP from 1–4 DTE quotes proves options price <b>16:15 ET futures</b> while <code>spot_close</code>/<code>ForwardPrice</code> are 16:00 ET (<b>42.6% &gt;5 bps</b>, max −216.7 bps; <code>r=+0.198, p=4.0e−12</code> vs next overnight). <b>0 / 6</b> preregistered DH/regime hypotheses survive BH FDR or DSR.</li>
+  <li><b>Call debit exits &amp; C2 verification (Phases 14–15):</b> Across 72 PM configs, user adaptive DD→75% exit beat fixed +50/−60 (+$12.4k vs −$0.9k), yet <b><code>E0_hold_expiry</code> dominated (+$172.3k avg)</b> due to 2× spread churn &amp; EOD SL gap-through (−70%). On underlying NDX, <code>C2</code> cut MDD (−13% vs −36%, SR 0.99 vs 0.70, shift p=0.067) via 2022 vol avoidance; <b><code>28D 50Δ/30Δ</code> debit spread beat 12/14 single-call vehicles vs Δ-matched futures</b> (+$99.1k, t=+1.51).</li>
+  <li><b>13,328-config mega sweep &amp; $20k / Kelly sizing (Phases 16–18):</b> <code>X01_hold_expiry</code> was the <b>only</b> exit rule with positive average PnL across 784 configs. Peak raw winner <code>short_straddle 42D E15 X01</code> (+$798.4k, <code>$203k</code> margin) collapsed on <code>49D</code> (−$184k) &amp; <code>AM_NDX</code> (−$138k); <code>call_debit 14D E01</code> won per $10k risked (+$257.6k). Under a <b>$20k cap (50% max/trade)</b>, 0/7 Phase 16 winners fit and <b>50% compounding blew up debit spreads</b> ($336k → $7.8k!) vs <code>5%–10%</code> half-Kelly ($42k–$155k) requiring <code>XND</code>/<code>QQQ</code> instead of 100× NDX.</li>
 </ul>
 
 <!-- ==================== PART I: PHASES 1–6 ==================== -->
@@ -1501,6 +1679,89 @@ def build_html() -> str:
 </p>
 {_fig("p13_preregistered_m6.png", "<b>Figure 39 (Phase 13):</b> Unhedged → static DH → daily DH → net cost progression for H1–H2 (A) and IS vs OOS net PnL across all M=6 preregistered hypotheses (B). 0 / 6 survive BH FDR or DSR.", "3.3in")}
 
+<!-- ==================== PHASE 14 ==================== -->
+<div class="page-break"></div>
+<h1 class="part-header"><span class="part-tag">Phase 14</span>Call Debit Spreads: 21 / 28 / 35–45 DTE, Entries &amp; Adaptive Exits</h1>
+<p>
+  Indexed <b>6,522,663 valid call quotes</b> (<code>dte ≤ 46</code>, 2020–2024) across <b>M = 72 core <code>PM_NDXP</code> configs</b> (<code>50Δ/30Δ</code>, 3 DTE × 4 zero-lookahead entries × 6 path-dependent exits; 9/9 unit tests passed), plus 36 separate <code>AM_NDX</code> monthly checks and 18 fixed-$300-wide checks. <b>0 / 72</b> pass BH FDR (<code>q &lt; 0.05</code>) or <code>DSR &gt; 0.95</code>, even at mid quotes.
+</p>
+<h3>Exit Rules Averaged Across 3 DTE × 4 Entries (<code>PM_NDXP</code>, 50%+$1/leg)</h3>
+{_table(["Exit Rule", "Avg n", "Hold td", "Win %", "Avg Net", "Avg ROI", "t(Net)", "SR $10k", "Avg SL", "IS 20–22", "OOS 23–24"], p14_ex_rows, compact=True)}
+<h3>Entry Rules Averaged Across 3 DTE × 6 Exits (<code>PM_NDXP</code>, 50%+$1/leg)</h3>
+{_table(["Entry Rule", "Avg n", "Time ON", "Win %", "Avg Net", "Avg ROI", "SR $10k", "CAPM R²", "Δ-H t"], p14_en_rows, compact=True)}
+{_fig("p14_exit_entry_heatmap.png", "<b>Figure 40 (Phase 14):</b> Exit-rule averages (IS vs OOS) and full 72-config PM_NDXP ROI heatmap. User DD→75% rule (E3) beat fixed +50/−60 (E2), while E0 Hold-to-Expiry dominated both.", "2.65in")}
+<div class="two-col">
+  {_fig("p14_mechanics_and_beta_audit.png", "<b>Figure 41 (Phase 14):</b> Slippage churn, exit reasons (SL −60% gaps to −71%), and delta-hedged beta collapse across top 8 configs.", "2.5in")}
+  {_fig("p14_equity_and_am_check.png", "<b>Figure 42 (Phase 14):</b> PM 28DTE equity curves and separate AM_NDX monthly settlement ladder (SOQ proxy).", "2.5in")}
+</div>
+
+<!-- ==================== PHASE 15 ==================== -->
+<div class="page-break"></div>
+<h1 class="part-header"><span class="part-tag">Phase 15</span>Direct C2 Signal Test (Underlying NDX) &amp; Long-Call Vehicle Comparison</h1>
+<p>
+  Part A tests <code>C2</code> (<code>close &gt; SMA20 &amp; iv_rank_252d &lt; 0.50</code>, strictly lagged <code>t → t+1</code>) directly on NDX (T-bill funded, 1 bp/switch). Part B benchmarks 14 <code>PM_NDXP</code> / <code>AM_NDX</code> option vehicles (<code>28D</code> &amp; <code>60–90D</code>, <code>60Δ/75Δ/85Δ</code> calls vs <code>50Δ/30Δ</code> spread) against <b>exact carry-adjusted delta-matched NDX futures</b>.
+</p>
+<h3>Part A — Underlying NDX Signal &amp; Ablation (2020–2024, T-bill Funded)</h3>
+{_table(["Portfolio", "Time ON", "Sw", "CAGR", "Vol", "Ex SR", "Max DD", "Calmar", "CAPM α (t)", "p vs BH"], p15_a_rows, compact=True)}
+{_fig("p15_c2_underlying_signal.png", "<b>Figure 43 (Phase 15):</b> Underlying NDX equity curves, calendar-year returns (C2 trailed BH 4/5 years; made up ground in 2022), and risk-return ablation frontier (circular-shift p=0.067).", "1.95in")}
+<h3>Part B — 14 Option Vehicles vs Carry-Adjusted Δ-Matched NDX Futures (50%+$1/leg)</h3>
+{_table(["Vehicle", "n", "Avg Debit", "Drag bps", "Net 50%", "Δ-Futures", "Excess vs Fut", "t(Ex)", "DSR"], p15_v_rows, compact=True)}
+{_fig("p15_c2_vehicle_comparison.png", "<b>Figure 44 (Phase 15):</b> Excess PnL vs carry-adjusted Δ-matched futures. Only 28D 50Δ/30Δ spread meaningfully outperformed (+$99.1k, t=+1.51, positive 4/5 years); 12/14 single-call vehicles trailed futures.", "2.05in")}
+
+<!-- ==================== PHASE 16 ==================== -->
+<div class="page-break"></div>
+<h1 class="part-header"><span class="part-tag">Phase 16</span>13,328-Config Mega Sweep (7 Structures × 7 DTE × 16 Entries × 17 Exits)</h1>
+<p>
+  Swept <b>11,925,852 valid <code>PM_NDXP</code> quotes</b> (<code>dte ≤ 105</code>) across 7 structures, 7 DTE buckets (<code>14D–56D</code>, +7d), 16 entries (incl. 5 <code>SMA30</code> variants), and 17 exits. Across <b>M = 13,328</b>, 36.1% were profitable, 21 passed BH <code>q &lt; 0.05</code>, and 3 naked short strangles with no SL passed Holm FWER — including <b><code>short_strangle 21D E04_sma30_cross_up X03_exit_14dte</code> (+$158.9k, t=+5.86, holm_p=0.013)</b>.
+</p>
+<h3>#1 Max-Profit Winner Per Structure (Exact Re-Price Audit + Separate AM_NDX Check)</h3>
+{_table(["Structure", "DTE", "Entry", "Exit", "n", "Mid", "50%+$1", "Full B/A", "t (Δ-H t)", "Avg Cap", "AM_NDX*"], p16_w_rows, compact=True)}
+<h3>Best <code>SMA30</code>-Entry Config Per Structure (PM_NDXP, 50%+$1/leg)</h3>
+{_table(["Structure", "DTE", "SMA30 Entry", "Exit", "n", "Net 50%", "IS 20–22", "OOS 23–24", "t", "SR"], p16_s30_rows, compact=True)}
+{_fig("p16_winners_and_ridge.png", "<b>Figure 45 (Phase 16):</b> #1 max-profit winners (PM vs AM_NDX* collapse) and E15 DTE ridge showing the 42D peak vs 49D cliff (−$184k straddle / −$158k IC).", "2.55in")}
+<div class="two-col">
+  {_fig("p16_entry_exit_rankings.png", "<b>Figure 46 (Phase 16):</b> Marginal rankings of all 16 entries (amber = SMA30) and 17 exits. X01_hold_expiry is the ONLY exit rule with positive average PnL.", "2.6in")}
+  {_fig("p16_call_debit_and_dte_heatmaps.png", "<b>Figure 47 (Phase 16):</b> 7 DTE × 16 Entry maps at X01_hold_expiry for call_debit (~$13k risk) vs short_strangle (~$203k margin proxy).", "2.6in")}
+</div>
+
+<!-- ==================== PHASE 17 ==================== -->
+<div class="page-break"></div>
+<h1 class="part-header"><span class="part-tag">Phase 17</span>$20,000 Account Cap With Max 50% Capital Deployed Per Trade</h1>
+<p>
+  <b>0 / 7 of Phase 16's headline winners fit inside $10,000</b> (requiring 1.3× to 20.3× over budget). Testing 25 narrower <code>PM_NDXP</code> spreads ($50–$150 wings) with whole contracts and T-bills on idle cash exposes severe <b>over-betting / Kelly blowup</b> when compounding at 50% of equity per trade (22 / 25 lost money, vs huge fixed-1-lot returns!).
+</p>
+<h3>Benchmarks ($20,000 Start, 2020–2024)</h3>
+{_table(["Benchmark", "End Eq", "CAGR", "Max DD", "Calmar", "Ex SR"], p17_bm_rows, compact=True)}
+<div class="two-col">
+  <div>
+    <h3>Top 10 Compounding (50% Cap, 50%+$1)</h3>
+    {_table(["Strategy", "n (Sk)", "Risk 1L", "Qty", "End Eq", "CAGR", "Min Eq", "MDD", "SR"], p17_c_rows, compact=True)}
+  </div>
+  <div>
+    <h3>Top 8 Fixed 1-Lot (≤50% Cap, 50%+$1)</h3>
+    {_table(["Strategy", "n (Sk)", "Risk 1L", "End Eq", "CAGR", "Min Eq", "MDD", "SR"], p17_l1_rows, compact=True)}
+  </div>
+</div>
+<div class="two-col">
+  {_fig("p17_20k_kelly_blowup.png", "<b>Figure 48 (Phase 17):</b> Log-scale 50%-cap compounding curves (CD 14D C2 rocketed $20k→$336k then crashed −97.7% to $7.8k!) vs Fixed 1-lot ($101.7k, −27.4% MDD).", "2.65in")}
+  {_fig("p17_affordability_and_fullba.png", "<b>Figure 49 (Phase 17):</b> Affordability wall (0/7 Phase 16 winners fit $10k) and full bid-ask (α=1.0) slippage stress check.", "2.65in")}
+</div>
+
+<!-- ==================== PHASE 18 ==================== -->
+<div class="page-break"></div>
+<h1 class="part-header"><span class="part-tag">Phase 18</span>Fractional Sizing (2%–50%), Kelly Curves &amp; Min NDX Account Size</h1>
+<p>
+  Evaluated <b>all 7 Phase 16 headline winners + <code>SMA30</code> Holm survivor + 4 top Phase 17 spreads</b> (12 total) under continuous (<code>XND</code>/<code>QQQ</code>-equivalent) fractional sizing from <code>f = 2%</code> to <code>50%</code> ($20k start, T-bills on idle cash, 50%+$1/leg). Note: <code>100%</code> empirical Kelly on short-vol strategies (<code>n=27–38</code>) is a small-sample tail-risk mirage.
+</p>
+<h3>Ending Equity ($20k Start) by Risk Fraction &amp; Min Whole-Contract NDX Account</h3>
+{_table(["Strategy", "2%", "5%", "10%", "20%", "30%", "50%", "Full / Half K", "Min 10% NDX"], p18_rows, compact=True)}
+<h3>Separate <code>AM_NDX</code> Cross-Check on Phase 17 Narrow Spreads (SOQ Proxy)</h3>
+{_table(["Strategy", "n", "Net 5-yr", "IS 20–22", "OOS 23–24", "Win %", "t (Δ-H t)", "R²"], p18_am_rows, compact=True)}
+<div class="two-col">
+  {_fig("p18_kelly_hump_curves.png", "<b>Figure 50 (Phase 18):</b> Classic Kelly hump on call debit spreads (peaking ~19–26%, collapsing to $351–$6.4k at 50%) and drawdown explosion above 10–15%.", "2.6in")}
+  {_fig("p18_equity_10pct_and_min_acct.png", "<b>Figure 51 (Phase 18):</b> Safe 10% risk equity curves vs 100% BH NDX and minimum account size ($53k–$2.15M) for whole-contract 100× NDX at 10% risk.", "2.6in")}
+</div>
+
 <!-- ==================== APPENDIX ==================== -->
 <div class="page-break"></div>
 <h1 class="part-header"><span class="part-tag">Appendix</span>Repository Artifacts, Verification Log &amp; Next Steps</h1>
@@ -1523,6 +1784,11 @@ def build_html() -> str:
       <li><code>phase11b_calendars_and_wide_ic.py</code> — $400–$500 ICs &amp; 14 calendars</li>
       <li><code>phase12_statistical_audit.py</code> — 4-pillar audit (82 unique configs)</li>
       <li><code>phase13_preregistered_strategies.py</code> — 16:15 mismatch + M=6 DH tests</li>
+      <li><code>phase14_call_debit_exits.py</code> — Call debit 21/28/35–45D &amp; 6 exits</li>
+      <li><code>phase15_c2_signal_and_vehicles.py</code> — Direct C2 NDX &amp; 14 vehicles</li>
+      <li><code>phase16_mega_backtest.py</code> — 13,328-config sweep (7 structs, SMA30)</li>
+      <li><code>phase17_small_account_20k.py</code> — $20k (50% cap) realistic sims</li>
+      <li><code>phase18_fractional_sizing.py</code> — Fractional 2–50% &amp; Kelly curves</li>
       <li><code>build_full_report_pdf.py</code> — This automated PDF generator</li>
     </ul>
   </div>
@@ -1542,8 +1808,13 @@ def build_html() -> str:
       <li><code>11_calendars_and_wide_ic_phase11b.ipynb</code> — Phase 11b (3 figures)</li>
       <li><code>12_statistical_audit_phase12.ipynb</code> — Phase 12 (4 figures)</li>
       <li><code>13_soq_mismatch_and_preregistered_phase13.ipynb</code> — Phase 13 (2 figures)</li>
+      <li><code>14_call_debit_dte_exits.ipynb</code> — Phase 14 (3 figures)</li>
+      <li><code>15_c2_signal_and_vehicles.ipynb</code> — Phase 15 (2 figures)</li>
+      <li><code>16_mega_backtest_phase16.ipynb</code> — Phase 16 (3 figures)</li>
+      <li><code>17_small_account_20k.ipynb</code> — Phase 17 (2 figures)</li>
+      <li><code>18_fractional_sizing_phase18.ipynb</code> — Phase 18 (2 figures)</li>
     </ul>
-    <p style="font-size:7.1pt;color:#475569;margin-top:4px;"><b>Total embedded figures verified:</b> {len(EMBEDDED_FIGS)} / 39 PNG files.</p>
+    <p style="font-size:7.1pt;color:#475569;margin-top:4px;"><b>Total embedded figures verified:</b> {len(EMBEDDED_FIGS)} / 51 PNG files.</p>
   </div>
 </div>
 
@@ -1572,7 +1843,7 @@ def build_html() -> str:
   <li><b>Real SOQ validation for <code>AM_NDX</code>:</b> Obtain true Nasdaq-100 Friday morning Special Opening Quotation prints before drawing trading conclusions from the 57-event <code>AM_NDX ±1%</code> overnight condor result.</li>
   <li><b>Intraday 0DTE data:</b> Because WRDS OptionMetrics provides EOD snapshots only, testing intraday entry timings (e.g., 09:45 / 10:30 ET) and stop-losses requires tick/1-minute OPRA quote data (e.g., Databento / Cboe LiveVol).</li>
   <li><b>Completed in Phase 13:</b> Daily/static delta-hedged 30DTE short straddles (H1a/H1b), backwardation-gated 30/60 +2% OTM calendars (H2a/H2b), low-IV-rank 30DTE bull put spreads (H3), and 1DTE → 0DTE long straddles with 16:15 ET PCP clock-mismatch stratification (H4) are now tested; 0 / 6 survived BH FDR or DSR.</li>
-  <li><b>Next true frontier:</b> Obtain real Nasdaq-100 SOQ prints (Cboe DataShop / OCC / Nasdaq GIW) and intraday 16:00-aligned OPRA quotes (Databento / LiveVol), or move to cross-asset / volatility-surface relative-value hypotheses with longer histories (e.g., 2005–2024) beyond a single 5-year tech bull market.</li>
+  <li><b>Next true frontier (after Phases 14–18):</b> Pull <b>2005–2024 WRDS data + SPX/QQQ/XND</b> to test whether <code>E15_term_inverted</code> / <code>E04_sma30_cross_up</code> panic-vol selling and <code>C2</code>/<code>C1</code> call debit spreads survive beyond one 5-year tech bull cycle, obtain real Nasdaq-100 SOQ prints (Cboe DataShop / OCC / Nasdaq GIW), and use <code>XND</code>/<code>QQQ</code> sizing (5–10% risk) rather than 100× NDX on accounts under $100k.</li>
 </ul>
 
 <div class="callout dark" style="margin-top:14px;">
